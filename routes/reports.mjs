@@ -1,4 +1,4 @@
-﻿import express from 'express';
+import express from 'express';
 import stockAndPurchase from '../controller/Reports/stockAndPurchase.mjs';
 import storageStockReport from '../controller/Reports/storageStockReport.mjs';
 import expences from '../controller/Masters/expences.mjs';
@@ -46,7 +46,8 @@ import receiptReport from '../controller/Reports/receiptReport.mjs';
 import { lrReportUploadgetMobile } from '../controller/Reports/shetSheetReport.mjs';
 import {
     MenuSettings, executeSP, saveReportSettings, getReportList, getReportEditData, updateReportSettings, getReportsByParent, executeReportByTemplate, deleteReport, updateEmployeeReportGroup, createEmployeeReportGroup,
-    getEmployeeReportGroups, createSalesStockGodown, getSalesStockGodown, updateSalesStockGodown
+    getEmployeeReportGroups, createSalesStockGodown, getSalesStockGodown, updateSalesStockGodown,
+    getBatchPresets, saveBatchPreset, deleteBatchPreset
 } from '../controller/Reports/reportsettings.mjs';
 import { getStockDifferenceReport } from '../controller/Reports/stockDifferenceReport.mjs';
 
@@ -169,5 +170,9 @@ ReportRouter.post('/settings/salesstockgodown', createSalesStockGodown)
 ReportRouter.put('/settings/salesstockgodown', updateSalesStockGodown)
 ReportRouter.get('/settings/salesstockgodown', getSalesStockGodown)
 
+// batch export presets
+ReportRouter.get('/settings/batchPresets', getBatchPresets);
+ReportRouter.post('/settings/batchPresets', saveBatchPreset);
+ReportRouter.delete('/settings/batchPresets/:id', deleteBatchPreset);
 
 export default ReportRouter;

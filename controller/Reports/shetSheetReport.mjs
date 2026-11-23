@@ -12,22 +12,37 @@ export const lrReportUploadgetMobile = async (req, res) => {
         const toDate = rawToDate ? ISOString(rawToDate) : fromDate;
         const status = req.query.staffStatus;
 
+        const isAllDetails = req.query.allDetails === 'true' || req.query.allDetails === true || req.query.allDetails === '1' || req.query.allDetails === 1;
+
         const getSalesInvoice = new sql.Request()
-            .input('allDetails', sql.Bit, req.query.allDetails === 'true')
+            .input('allDetails', sql.Bit, isAllDetails)
             .input('Fromdate', sql.Date, fromDate)
             .input('Todate', sql.Date, toDate)
             .input('status', sql.Int, toNumber(status))
             .query(`
     -- filtered invoices ids temp table
         DECLARE @FilteredInvoice TABLE (Do_Id BIGINT);
-    -- inserting data to temp table
-        INSERT INTO @FilteredInvoice (Do_Id)
-        SELECT Do_Id
-        FROM tbl_Sales_Delivery_Gen_Info
-        WHERE 
-           (@allDetails = 1 OR (Do_Date >= @Fromdate
-           AND Do_Date < DATEADD(DAY, 1, @toDate)))
-           ${isEqualNumber(status, 0) ? ' AND ISNULL(staffInvolvedStatus, 0) = 0 ' : ''}
+
+        IF @allDetails = 1
+        BEGIN
+            -- All Details: Overall Pending up to toDate
+            INSERT INTO @FilteredInvoice (Do_Id)
+            SELECT DISTINCT CAST(lr.Do_Id AS BIGINT)
+            FROM tbl_LrReport AS lr
+            INNER JOIN tbl_Sales_Delivery_Gen_Info AS gen ON gen.Do_Id = CAST(lr.Do_Id AS BIGINT)
+            WHERE (lr.Status = 'pending' OR (lr.Remarks IS NOT NULL AND lr.Remarks <> ''))
+              AND gen.Do_Date < DATEADD(DAY, 1, @toDate)
+              ${isEqualNumber(status, 0) ? ' AND ISNULL(gen.staffInvolvedStatus, 0) = 0 ' : ''};
+        END
+        ELSE
+        BEGIN
+            -- Normal Date range
+            INSERT INTO @FilteredInvoice (Do_Id)
+            SELECT Do_Id
+            FROM tbl_Sales_Delivery_Gen_Info
+            WHERE Do_Date >= @Fromdate AND Do_Date < DATEADD(DAY, 1, @toDate)
+              ${isEqualNumber(status, 0) ? ' AND ISNULL(staffInvolvedStatus, 0) = 0 ' : ''};
+        END;
        SELECT 
     gen.Do_Id,
     gen.Do_Inv_No,

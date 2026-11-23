@@ -1,4 +1,4 @@
-﻿import sql from "mssql";
+import sql from "mssql";
 import { servError, noData, dataFound } from "../../res.mjs";
 
 export const MenuSettings = async (req, res) => {
@@ -834,6 +834,156 @@ export const updateSalesStockGodown = async (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Error updating sales stock godown"
+        });
+    }
+};
+
+/* ================= BATCH EXPORT PRESETS (tbl_ERP_Report) ================= */
+
+export const getBatchPresets = async (req, res) => {
+    try {
+        const result = await new sql.Request().query(`
+            SELECT 
+                Report_Id,
+                Report_Name,
+                Parent_Report,
+                CreatedBy,
+                CreatedAt,
+                Preset_Config
+            FROM tbl_ERP_Report
+            WHERE Parent_Report = 'BATCH_EXPORT'
+            ORDER BY Report_Name ASC
+        `);
+
+        const presets = (result.recordset || []).map((row) => {
+            let parsedReports = [];
+            try {
+                parsedReports = row.Preset_Config ? JSON.parse(row.Preset_Config) : [];
+            } catch (e) {
+                console.warn("Failed to parse Preset_Config for report:", row.Report_Id);
+            }
+
+            return {
+                id: String(row.Report_Id),
+                name: row.Report_Name,
+                createdAt: row.CreatedAt,
+                createdBy: row.CreatedBy,
+                reports: parsedReports
+            };
+        });
+
+        return res.json({
+            success: true,
+            data: presets
+        });
+    } catch (err) {
+        console.error("GET BATCH PRESETS ERROR:", err);
+        return res.status(500).json({
+            success: false,
+            message: "Error fetching batch presets"
+        });
+    }
+};
+
+export const saveBatchPreset = async (req, res) => {
+    try {
+        const { id, name, reports, createdBy } = req.body;
+
+        if (!name || !name.trim()) {
+            return res.status(400).json({ success: false, message: "Preset name is required" });
+        }
+
+        const configJson = JSON.stringify(reports || []);
+        const presetName = name.trim();
+
+        // If ID is provided and is a valid DB ID, update existing
+        if (id && !String(id).startsWith("preset_")) {
+            const reportId = Number(id);
+            const updateResult = await new sql.Request()
+                .input("Report_Id", sql.Int, reportId)
+                .input("Report_Name", sql.VarChar, presetName)
+                .input("Preset_Config", sql.NVarChar, configJson)
+                .query(`
+                    UPDATE tbl_ERP_Report
+                    SET 
+                        Report_Name = @Report_Name,
+                        Preset_Config = @Preset_Config,
+                        CreatedAt = GETDATE()
+                    WHERE Report_Id = @Report_Id AND Parent_Report = 'BATCH_EXPORT'
+                `);
+
+            return res.json({
+                success: true,
+                message: "Preset updated successfully",
+                data: {
+                    id: String(reportId),
+                    name: presetName,
+                    reports: reports || []
+                }
+            });
+        } else {
+            // Insert new preset
+            const insertResult = await new sql.Request()
+                .input("Report_Name", sql.VarChar, presetName)
+                .input("Parent_Report", sql.VarChar, "BATCH_EXPORT")
+                .input("CreatedBy", sql.Int, createdBy || 0)
+                .input("Preset_Config", sql.NVarChar, configJson)
+                .query(`
+                    INSERT INTO tbl_ERP_Report
+                    (Report_Name, Parent_Report, CreatedBy, CreatedAt, Preset_Config)
+                    OUTPUT INSERTED.Report_Id, INSERTED.CreatedAt
+                    VALUES
+                    (@Report_Name, @Parent_Report, @CreatedBy, GETDATE(), @Preset_Config)
+                `);
+
+            const insertedRow = insertResult.recordset?.[0];
+            const newId = insertedRow?.Report_Id;
+
+            return res.json({
+                success: true,
+                message: "Preset saved successfully",
+                data: {
+                    id: String(newId),
+                    name: presetName,
+                    createdAt: insertedRow?.CreatedAt,
+                    reports: reports || []
+                }
+            });
+        }
+    } catch (err) {
+        console.error("SAVE BATCH PRESET ERROR:", err);
+        return res.status(500).json({
+            success: false,
+            message: "Error saving batch preset"
+        });
+    }
+};
+
+export const deleteBatchPreset = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!id) {
+            return res.status(400).json({ success: false, message: "Preset ID is required" });
+        }
+
+        const reportId = Number(id);
+        await new sql.Request()
+            .input("Report_Id", sql.Int, reportId)
+            .query(`
+                DELETE FROM tbl_ERP_Report
+                WHERE Report_Id = @Report_Id AND Parent_Report = 'BATCH_EXPORT'
+            `);
+
+        return res.json({
+            success: true,
+            message: "Preset deleted successfully"
+        });
+    } catch (err) {
+        console.error("DELETE BATCH PRESET ERROR:", err);
+        return res.status(500).json({
+            success: false,
+            message: "Error deleting batch preset"
         });
     }
 };
