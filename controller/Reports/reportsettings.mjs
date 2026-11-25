@@ -102,7 +102,8 @@ export const saveReportSettings = async (req, res) => {
             expandedColumns,
             abstractSP,
             expandedSP,
-            createdBy
+            createdBy,
+            presetConfig
         } = req.body;
 
         if (
@@ -122,12 +123,13 @@ export const saveReportSettings = async (req, res) => {
             .input("Report_Name", sql.VarChar, reportName)
             .input("Parent_Report", sql.VarChar, parentReport)
             .input("CreatedBy", sql.Int, createdBy || 0)
+            .input("Preset_Config", sql.NVarChar, presetConfig ? (typeof presetConfig === "string" ? presetConfig : JSON.stringify(presetConfig)) : null)
             .query(`
                 INSERT INTO tbl_ERP_Report
-                (Report_Name, Parent_Report, CreatedBy, CreatedAt)
+                (Report_Name, Parent_Report, CreatedBy, CreatedAt, Preset_Config)
                 OUTPUT INSERTED.Report_Id
                 VALUES
-                (@Report_Name, @Parent_Report, @CreatedBy, GETDATE())
+                (@Report_Name, @Parent_Report, @CreatedBy, GETDATE(), @Preset_Config)
             `);
 
         if (!reportResult.recordset?.length) {
@@ -306,7 +308,7 @@ export const getReportEditData = async (req, res) => {
         /* ================= REPORT INFO ================= */
 
         const reportResult = await sql.query`
-            SELECT Report_Id, Report_Name, Parent_Report
+            SELECT Report_Id, Report_Name, Parent_Report, Preset_Config
             FROM tbl_ERP_Report
             WHERE Report_Id = ${reportId}
         `;
@@ -387,7 +389,7 @@ export const updateReportSettings = async (req, res) => {
     const transaction = new sql.Transaction();
 
     try {
-        const { reportId, typeId, columns, reportName } = req.body;
+        const { reportId, typeId, columns, reportName, presetConfig } = req.body;
 
         if (!reportId || !typeId) {
             return res.status(400).json({ message: "Invalid payload" });
@@ -396,15 +398,27 @@ export const updateReportSettings = async (req, res) => {
         await transaction.begin();
 
         /* ðŸ”¥ UPDATE REPORT NAME IF PROVIDED */
-        if (reportName) {
-            await new sql.Request(transaction)
-                .input("Report_Id", sql.Int, reportId)
-                .input("Report_Name", sql.VarChar, reportName)
-                .query(`
+        if (reportName || presetConfig !== undefined) {
+            const reqQuery = new sql.Request(transaction)
+                .input("Report_Id", sql.Int, reportId);
+
+            let setClauses = [];
+            if (reportName) {
+                reqQuery.input("Report_Name", sql.VarChar, reportName);
+                setClauses.push("Report_Name = @Report_Name");
+            }
+            if (presetConfig !== undefined) {
+                reqQuery.input("Preset_Config", sql.NVarChar, presetConfig ? (typeof presetConfig === "string" ? presetConfig : JSON.stringify(presetConfig)) : null);
+                setClauses.push("Preset_Config = @Preset_Config");
+            }
+
+            if (setClauses.length > 0) {
+                await reqQuery.query(`
                     UPDATE tbl_ERP_Report
-                    SET Report_Name = @Report_Name
+                    SET ${setClauses.join(", ")}
                     WHERE Report_Id = @Report_Id
                 `);
+            }
         }
 
         /* ðŸ”¥ DELETE OLD */
@@ -458,7 +472,7 @@ export const getReportsByParent = async (req, res) => {
         }
 
         const result = await sql.query`
-            SELECT Report_Id, Report_Name
+            SELECT Report_Id, Report_Name, Preset_Config
             FROM tbl_ERP_Report
             WHERE Parent_Report = ${parentReport}
         `;
