@@ -10,7 +10,11 @@ export const lrReportUploadgetMobile = async (req, res) => {
 
         const fromDate = rawFromDate ? ISOString(rawFromDate) : ISOString();
         const toDate = rawToDate ? ISOString(rawToDate) : fromDate;
-        const status = req.query.staffStatus;
+        const staffStatus = req.query.staffStatus;
+
+        // Status filter: pending (default) | complete | all
+        const rawStatus = (req.query.status || 'pending').toString().toLowerCase().trim();
+        const lrStatusFilter = ['pending', 'complete', 'all'].includes(rawStatus) ? rawStatus : 'pending';
 
         const isAllDetails = req.query.allDetails === 'true' || req.query.allDetails === true || req.query.allDetails === '1' || req.query.allDetails === 1;
 
@@ -18,31 +22,28 @@ export const lrReportUploadgetMobile = async (req, res) => {
             .input('allDetails', sql.Bit, isAllDetails)
             .input('Fromdate', sql.Date, fromDate)
             .input('Todate', sql.Date, toDate)
-            .input('status', sql.Int, toNumber(status))
+            .input('staffStatus', sql.Int, toNumber(staffStatus))
+            .input('statusFilter', sql.VarChar(20), lrStatusFilter)
             .query(`
     -- filtered invoices ids temp table
         DECLARE @FilteredInvoice TABLE (Do_Id BIGINT);
 
-        IF @allDetails = 1
-        BEGIN
-            -- All Details: Overall Pending up to toDate
-            INSERT INTO @FilteredInvoice (Do_Id)
-            SELECT DISTINCT CAST(lr.Do_Id AS BIGINT)
-            FROM tbl_LrReport AS lr
-            INNER JOIN tbl_Sales_Delivery_Gen_Info AS gen ON gen.Do_Id = CAST(lr.Do_Id AS BIGINT)
-            WHERE (lr.Status = 'pending' OR (lr.Remarks IS NOT NULL AND lr.Remarks <> ''))
-              AND gen.Do_Date < DATEADD(DAY, 1, @toDate)
-              ${isEqualNumber(status, 0) ? ' AND ISNULL(gen.staffInvolvedStatus, 0) = 0 ' : ''};
-        END
-        ELSE
-        BEGIN
-            -- Normal Date range
-            INSERT INTO @FilteredInvoice (Do_Id)
-            SELECT Do_Id
-            FROM tbl_Sales_Delivery_Gen_Info
-            WHERE Do_Date >= @Fromdate AND Do_Date < DATEADD(DAY, 1, @toDate)
-              ${isEqualNumber(status, 0) ? ' AND ISNULL(staffInvolvedStatus, 0) = 0 ' : ''};
-        END;
+        INSERT INTO @FilteredInvoice (Do_Id)
+        SELECT gen.Do_Id
+        FROM tbl_Sales_Delivery_Gen_Info gen
+        LEFT JOIN (
+            SELECT Do_Id, Status, Remarks, ROW_NUMBER() OVER (PARTITION BY Do_Id ORDER BY Id DESC) as rn
+            FROM tbl_LrReport
+        ) lr ON CAST(lr.Do_Id AS BIGINT) = gen.Do_Id AND lr.rn = 1
+        WHERE 
+           ((@allDetails = 1 AND gen.Do_Date >= @Fromdate AND gen.Do_Date < DATEADD(DAY, 1, @toDate))
+            OR (@allDetails = 0 AND gen.Do_Date >= @Fromdate AND gen.Do_Date < DATEADD(DAY, 1, @toDate)))
+           AND (
+               @statusFilter = 'all'
+               OR (@statusFilter = 'pending' AND COALESCE(lr.Status, 'pending') = 'pending')
+               OR (@statusFilter = 'complete' AND lr.Status = 'complete')
+           )
+           ${isEqualNumber(staffStatus, 0) ? ' AND ISNULL(gen.staffInvolvedStatus, 0) = 0 ' : ''};
        SELECT 
     gen.Do_Id,
     gen.Do_Inv_No,
