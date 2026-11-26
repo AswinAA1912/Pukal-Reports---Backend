@@ -103,10 +103,10 @@ const dbconnect = async (req, res, next) => {
       trustedConnection: true,
       trustServerCertificate: true,
       enableArithAbort: true,
-      requestTimeout: 60000,
+      requestTimeout: 0, // 0 = no timeout (allows long-running stored procedures / queries to complete without timing out)
     },
-    connectionTimeout: 15000,
-    requestTimeout: 15000,
+    connectionTimeout: 30000,
+    requestTimeout: 0, // 0 = no timeout
   };
 
   try {

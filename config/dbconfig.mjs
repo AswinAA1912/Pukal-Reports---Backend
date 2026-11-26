@@ -14,11 +14,12 @@ export const connectDB = async () => {
         user: process.env.USER,
         password: process.env.PASSWORD,
         driver: "SQL Server",
-        connectionTimeout: 15000,
-        requestTimeout: 15000,
+        connectionTimeout: 30000,
+        requestTimeout: 0, // 0 = no timeout (allows long-running queries/SPs to take their own time)
         options: {
             trustServerCertificate: true,
             enableArithAbort: true,
+            requestTimeout: 0,
         },
     };
     if (process.env.INSTANCE) {

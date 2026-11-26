@@ -17,6 +17,15 @@ class ContextRequest extends OriginalRequest {
         super();
       }
     }
+    // Default to 0 (no timeout) so long-running stored procedures can take their own time without timing out
+    this.timeout = 0;
+  }
+
+  _setCurrentRequest(request) {
+    if (request && this.timeout !== undefined) {
+      request.timeout = this.timeout;
+    }
+    return super._setCurrentRequest(request);
   }
 }
 sql.Request = ContextRequest;
