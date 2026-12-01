@@ -1,5 +1,6 @@
 import sql from 'mssql';
 import { servError, sentData } from '../../res.mjs';
+import { isEqualNumber } from '../../helper_functions.mjs';
 
 const VoucherType = () => {
 
@@ -122,10 +123,42 @@ const VoucherType = () => {
         }
     };
 
+    const getVoucherTypeDropDown = async (req, res) => {
+        try {
+            const { module, showDeleted = 0 } = req.query;
+
+            const request = new sql.Request()
+                .input('module', module)
+                .query(`
+                    SELECT 
+                        vt.Vocher_Type_Id value,
+                        vt.Voucher_Type label,
+                        vt.Voucher_Code code,
+                        vt.Branch_Id branchId,
+                        vt.Type type,
+                        COALESCE(vt.crLimit, 0) AS crLimit,
+                        COALESCE(vt.drLimit, 0) AS drLimit
+                    FROM tbl_Voucher_Type vt
+                    WHERE 
+				    	vt.Vocher_Type_Id IS NOT NULL
+				    	AND TRIM(COALESCE(vt.Voucher_Code, '')) <> ''
+                    ${module ? ' AND vt.Type = @module ' : ''}
+                    ${isEqualNumber(showDeleted, 1) ? '' : ' AND COALESCE(vt.deleteFlag, 0) = 0 '}
+                    ORDER BY vt.Voucher_Type ASC;`
+                );
+
+            const result = await request;
+            sentData(res, result.recordset);
+        } catch (e) {
+            servError(e, res);
+        }
+    };
+
     return {
         getVoucherTypes,
         getVoucherTypeDetails,
-        getGodownsWithVoucherTypes
+        getGodownsWithVoucherTypes,
+        getVoucherTypeDropDown
     };
 };
 
