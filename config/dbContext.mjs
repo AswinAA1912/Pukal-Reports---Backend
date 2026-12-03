@@ -1,3 +1,4 @@
+import './patchTediousTls.mjs';
 import sql from 'mssql';
 import { AsyncLocalStorage } from 'async_hooks';
 

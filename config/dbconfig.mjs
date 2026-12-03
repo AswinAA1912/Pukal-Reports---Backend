@@ -1,3 +1,4 @@
+import './patchTediousTls.mjs';
 import sql from 'mssql';
 import dotenv from 'dotenv';
 dotenv.config();
