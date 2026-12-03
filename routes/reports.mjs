@@ -41,6 +41,8 @@ import {
     BatchStockReport,
     BatchStockReportGodownwise,
     RecievablePayableMgtReport,
+    PendingPurchaseeOrderReport,
+    PendingPurchaseOrderReportItem,
 } from '../controller/Reports/externalAPI.mjs';
 import receiptReport from '../controller/Reports/receiptReport.mjs';
 import { lrReportUploadgetMobile } from '../controller/Reports/shetSheetReport.mjs';
@@ -81,8 +83,6 @@ ReportRouter.get('/externalAPI/onlineSalesReportItem', onlineSalesReportItem);
 ReportRouter.get('/externalAPI/unitEconomicsReport', unitEconomicsReport);
 ReportRouter.get('/externalAPI/adminunitEconomics', adminunitEconomicsReport);
 ReportRouter.get('/externalAPI/adminunitEconomicsSync', adminunitEconomicsReportsync);
-
-
 ReportRouter.get('/externalAPI/onlineSalesReportLOL', onlineSalesReportLOL);
 ReportRouter.get('/externalAPI/onlineSalesReportItemLOL', onlineSalesReportItemLOL);
 ReportRouter.get('/externalAPI/SalesGraph', SalesGraphCard);
@@ -109,6 +109,8 @@ ReportRouter.get('/externalAPI/cashbox', CashBoxReport);
 ReportRouter.get('/externalAPI/Bankbox', BankBoxReport);
 ReportRouter.get('/externalAPI/pendingSaleOrder', PendingSaleOrderReport);
 ReportRouter.get('/externalAPI/pendingSaleOrderItem', PendingSaleOrderReportItem);
+ReportRouter.get('/externalAPI/pendingPurchaseOrder', PendingPurchaseeOrderReport);
+ReportRouter.get('/externalAPI/pendingPurchaseOrderItem', PendingPurchaseOrderReportItem);
 ReportRouter.get('/externalAPI/godownSummaryInstock', GodownInstockSummary);
 ReportRouter.get('/externalAPI/cashListDetailed', CashListDetailedReport);
 ReportRouter.get('/externalAPI/bankListDetailed', BankListDetailedReport);

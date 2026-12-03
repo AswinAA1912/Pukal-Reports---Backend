@@ -753,6 +753,44 @@ export const PendingSaleOrderReportItem = async (req, res) => {
     }
 }
 
+export const PendingPurchaseeOrderReport = async (req, res) => {
+    try {
+        const { Todate } = req.query;
+
+        const toDate = Todate ? ISOString(Todate) : ISOString();
+
+        const result = await new sql.Request()
+            .input("Todate", toDate)
+            .query(`EXEC Reporting_Online_Purchase_Order_Pending_LOL_VW  @Todate`);
+
+        const recordset = result.recordset ?? [];
+        if (!recordset.length) return noData(res);
+
+        dataFound(res, recordset);
+    } catch (error) {
+        servError(error, res);
+    }
+}
+
+export const PendingPurchaseOrderReportItem = async (req, res) => {
+    try {
+        const { Todate } = req.query;
+
+        const toDate = Todate ? ISOString(Todate) : ISOString();
+
+        const result = await new sql.Request()
+            .input("Todate", toDate)
+            .query(`EXEC Reporting_Online_Purchase_Order_Pending_Item_VW  @Todate`);
+
+        const recordset = result.recordset ?? [];
+        if (!recordset.length) return noData(res);
+
+        dataFound(res, recordset);
+    } catch (error) {
+        servError(error, res);
+    }
+}
+
 export const GodownInstockSummary = async (req, res) => {
     try {
         const { Predate, Fromdate, Todate } = req.query;
