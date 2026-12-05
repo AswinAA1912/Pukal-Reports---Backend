@@ -43,6 +43,7 @@ import {
     RecievablePayableMgtReport,
     PendingPurchaseeOrderReport,
     PendingPurchaseOrderReportItem,
+    onlineSalesCoolieReport,
 } from '../controller/Reports/externalAPI.mjs';
 import receiptReport from '../controller/Reports/receiptReport.mjs';
 import { lrReportUploadgetMobile } from '../controller/Reports/shetSheetReport.mjs';
@@ -144,6 +145,7 @@ ReportRouter.get('/externalAPI/reportingOnlineJournalList', ReportingOnlineJourn
 ReportRouter.get('/externalAPI/batchStockReport', BatchStockReport);
 ReportRouter.get('/externalAPI/batchStockReportGodown', BatchStockReportGodownwise);
 ReportRouter.get('/externalAPI/recievablepayablemgt', RecievablePayableMgtReport);
+ReportRouter.get('/externalAPI/onlineSalesCoolie', onlineSalesCoolieReport);
 
 
 // settings reports
