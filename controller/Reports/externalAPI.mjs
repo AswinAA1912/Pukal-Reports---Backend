@@ -2063,3 +2063,28 @@ export const TripDetailedReport = async (req, res) => {
         servError(error, res);
     }
 };
+
+export const TripDetailedChallan = async (req, res) => {
+    try {
+        const rawTripId = req.query.TripId ?? req.query.tripId ?? req.query.Trip_Id ?? req.query.trip_id;
+        const tripId = rawTripId !== undefined && rawTripId !== null
+            ? String(rawTripId).trim().replace(/^["']+|["']+$/g, "").trim()
+            : "";
+
+        if (!tripId) {
+            return invalidInput(res, "TripId is required");
+        }
+
+        const result = await new sql.Request()
+            .input("TripId", tripId)
+            .query(`EXEC Reporting_Online_Trip_List_Challan_Pvw_VW @TripId`);
+
+        const recordset = result.recordset ?? [];
+        if (!recordset.length) return noData(res);
+
+        dataFound(res, recordset);
+    } catch (error) {
+        servError(error, res);
+    }
+};
+

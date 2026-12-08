@@ -45,6 +45,7 @@ import {
     PendingPurchaseOrderReportItem,
     onlineSalesCoolieReport,
     TripDetailedReport,
+    TripDetailedChallan,
 } from '../controller/Reports/externalAPI.mjs';
 import receiptReport from '../controller/Reports/receiptReport.mjs';
 import { lrReportUploadgetMobile } from '../controller/Reports/shetSheetReport.mjs';
@@ -148,6 +149,7 @@ ReportRouter.get('/externalAPI/batchStockReportGodown', BatchStockReportGodownwi
 ReportRouter.get('/externalAPI/recievablepayablemgt', RecievablePayableMgtReport);
 ReportRouter.get('/externalAPI/onlineSalesCoolie', onlineSalesCoolieReport);
 ReportRouter.get('/externalAPI/tripDetailedReport', TripDetailedReport);
+ReportRouter.get('/externalAPI/tripDetailedChallan', TripDetailedChallan);
 
 
 // settings reports
