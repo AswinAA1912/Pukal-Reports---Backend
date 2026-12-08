@@ -2033,3 +2033,33 @@ export const onlineSalesCoolieReport = async (req, res) => {
         servError(error, res);
     }
 };
+
+export const TripDetailedReport = async (req, res) => {
+    try {
+        const { Fromdate, Todate } = req.query;
+
+        const fromDate = Fromdate ? ISOString(Fromdate) : ISOString();
+        const toDate = Todate ? ISOString(Todate) : ISOString();
+
+        const result = await new sql.Request()
+            .input("Fromdate", fromDate)
+            .input("Todate", toDate)
+            .query(`EXEC Reporting_Online_Trip_List_Item_VW @Fromdate, @Todate`);
+
+        const [
+            TripDetails = [],
+            StaffInfo = []
+        ] = result.recordsets || [];
+
+        if (!TripDetails.length && !StaffInfo.length) {
+            return noData(res);
+        }
+
+        dataFound(res, {
+            TripDetails,
+            StaffInfo
+        });
+    } catch (error) {
+        servError(error, res);
+    }
+};
