@@ -2079,10 +2079,19 @@ export const TripDetailedChallan = async (req, res) => {
             .input("TripId", tripId)
             .query(`EXEC Reporting_Online_Trip_List_Challan_Pvw_VW @TripId`);
 
-        const recordset = result.recordset ?? [];
-        if (!recordset.length) return noData(res);
+        const [
+            TripDetails = [],
+            StaffInfo = []
+        ] = result.recordsets || [];
 
-        dataFound(res, recordset);
+        if (!TripDetails.length && !StaffInfo.length) {
+            return noData(res);
+        }
+
+        dataFound(res, {
+            TripDetails,
+            StaffInfo
+        });
     } catch (error) {
         servError(error, res);
     }
