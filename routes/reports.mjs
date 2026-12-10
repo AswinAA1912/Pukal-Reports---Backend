@@ -15,8 +15,6 @@ import {
     BankBoxReport,
     CashListDetailedReport,
     BankListDetailedReport,
-    RecievableReport,
-    PayableReport,
     SalesDeliveryCummulativeReport,
     SalesDeliveryDaywiseReport,
     OverallStaffBasedCategorywiseReport,
@@ -46,6 +44,7 @@ import {
     onlineSalesCoolieReport,
     TripDetailedReport,
     TripDetailedChallan,
+    RecievablePayableReport,
 } from '../controller/Reports/externalAPI.mjs';
 import receiptReport from '../controller/Reports/receiptReport.mjs';
 import { lrReportUploadgetMobile } from '../controller/Reports/shetSheetReport.mjs';
@@ -122,8 +121,7 @@ ReportRouter.get('/receipt/chequeTransaction', receiptReport.getChequeTransactio
 ReportRouter.get('/receipt/chequeAccounts', receiptReport.getChequeAccounts);
 ReportRouter.get('/receipt/chequeCreditAccounts', receiptReport.getChequeCreditAccounts);
 ReportRouter.get('/receipt/chequeVoucherTypes', receiptReport.getChequeVoucherTypes);
-ReportRouter.get('/externalAPI/recievable', RecievableReport);
-ReportRouter.get('/externalAPI/payable', PayableReport);
+ReportRouter.get('/externalAPI/recievablePayable', RecievablePayableReport);
 ReportRouter.get('/externalAPI/salesDeliveryCummulative', SalesDeliveryCummulativeReport);
 ReportRouter.get('/externalAPI/salesDeliveryDaywise', SalesDeliveryDaywiseReport);
 ReportRouter.get('/externalAPI/overallStaffCategorywise', OverallStaffBasedCategorywiseReport);

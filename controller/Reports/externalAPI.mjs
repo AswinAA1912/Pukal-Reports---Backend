@@ -926,15 +926,29 @@ export const BankListDetailedReport = async (req, res) => {
     }
 }
 
-export const RecievableReport = async (req, res) => {
+export const RecievablePayableReport = async (req, res) => {
     try {
         const { Todate } = req.query;
+        const rawAccId = req.query.Acc_Id ?? req.query.acc_id ?? req.query.AccId ?? req.query.accId;
 
         const toDate = Todate ? ISOString(Todate) : ISOString();
+        const cleanAccId = rawAccId !== undefined && rawAccId !== null
+            ? String(rawAccId).trim().replace(/^["']+|["']+$/g, "").trim()
+            : "";
+
+        let accId = null;
+        if (cleanAccId && cleanAccId.toLowerCase() !== "null" && cleanAccId.toLowerCase() !== "undefined") {
+            const parsedAccId = Number(cleanAccId);
+            if (!Number.isInteger(parsedAccId)) {
+                return invalidInput(res, "Acc_Id must be a valid integer");
+            }
+            accId = parsedAccId;
+        }
 
         const result = await new sql.Request()
             .input("Todate", toDate)
-            .query(`EXEC Transaction_Recivables_Reort_VW @Todate`);
+            .input("Acc_Id", sql.BigInt, accId)
+            .query(`EXEC Transaction_Reci_Pay_ALL_Reort_VW @Todate, @Acc_Id`);
 
         const recordset = result.recordset ?? [];
         if (!recordset.length) return noData(res);
@@ -945,24 +959,6 @@ export const RecievableReport = async (req, res) => {
     }
 };
 
-export const PayableReport = async (req, res) => {
-    try {
-        const { Todate } = req.query;
-
-        const toDate = Todate ? ISOString(Todate) : ISOString();
-
-        const result = await new sql.Request()
-            .input("Todate", toDate)
-            .query(`EXEC Transaction_Payables_Reort_VW @Todate`);
-
-        const recordset = result.recordset ?? [];
-        if (!recordset.length) return noData(res);
-
-        dataFound(res, recordset);
-    } catch (error) {
-        servError(error, res);
-    }
-};
 
 export const SalesDeliveryCummulativeReport = async (req, res) => {
     try {
