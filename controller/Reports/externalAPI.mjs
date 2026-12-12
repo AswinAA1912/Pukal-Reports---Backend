@@ -2093,3 +2093,37 @@ export const TripDetailedChallan = async (req, res) => {
     }
 };
 
+export const ProductionDetailedReport = async (req, res) => {
+    try {
+        const { Fromdate, Todate } = req.query;
+
+        const fromDate = Fromdate ? ISOString(Fromdate) : ISOString();
+        const toDate = Todate ? ISOString(Todate) : ISOString();
+
+        const result = await new sql.Request()
+            .input("Fromdate", fromDate)
+            .input("Todate", toDate)
+            .query(`EXEC Reporting_Online_Production_List_Item_VW @Fromdate, @Todate`);
+
+        const [
+            Generalinfo = [],
+            Sourceinfo = [],
+            Destinationinfo = [],
+            StaffInfo = []
+        ] = result.recordsets || [];
+
+        if (!Generalinfo.length && !Sourceinfo && !Destinationinfo && !StaffInfo.length) {
+            return noData(res);
+        }
+
+        dataFound(res, {
+            Generalinfo,
+            Sourceinfo,
+            Destinationinfo,
+            StaffInfo
+        });
+    } catch (error) {
+        servError(error, res);
+    }
+};
+
