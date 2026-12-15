@@ -46,6 +46,7 @@ import {
     TripDetailedChallan,
     RecievablePayableReport,
     ProductionDetailedReport,
+    SalesReportPaymentDetails,
 } from '../controller/Reports/externalAPI.mjs';
 import receiptReport from '../controller/Reports/receiptReport.mjs';
 import { lrReportUploadgetMobile } from '../controller/Reports/shetSheetReport.mjs';
@@ -56,7 +57,6 @@ import {
 } from '../controller/Reports/reportsettings.mjs';
 import { getStockDifferenceReport } from '../controller/Reports/stockDifferenceReport.mjs';
 import PurchaseOrder from '../controller/Purchase/PurchaseOrder.mjs';
-import { getpaidDetails } from '../controller/Sales/salesLRreport.mjs';
 
 const ReportRouter = express.Router();
 
@@ -90,7 +90,7 @@ ReportRouter.get('/externalAPI/adminunitEconomics', adminunitEconomicsReport);
 ReportRouter.get('/externalAPI/adminunitEconomicsSync', adminunitEconomicsReportsync);
 ReportRouter.get('/externalAPI/onlineSalesReportLOL', onlineSalesReportLOL);
 ReportRouter.get('/externalAPI/onlineSalesReportItemLOL', onlineSalesReportItemLOL);
-ReportRouter.get('/externalAPI/salesInvoicePaymentDetails', getpaidDetails);
+ReportRouter.get('/externalAPI/SalesReportPaymentDetails', SalesReportPaymentDetails);
 ReportRouter.get('/externalAPI/SalesGraph', SalesGraphCard);
 ReportRouter.get('/externalAPI/onlinePurchaseReport', onlinePurchaseReport);
 ReportRouter.get('/externalAPI/onlinePurchaseReportItem', onlinePurchaseReportItem);
@@ -152,6 +152,7 @@ ReportRouter.get('/externalAPI/onlineSalesCoolie', onlineSalesCoolieReport);
 ReportRouter.get('/externalAPI/tripDetailedReport', TripDetailedReport);
 ReportRouter.get('/externalAPI/tripDetailedChallan', TripDetailedChallan);
 ReportRouter.get('/externalAPI/productionDetailedReport', ProductionDetailedReport);
+
 
 
 // settings reports

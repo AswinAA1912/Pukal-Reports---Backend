@@ -173,6 +173,27 @@ export const onlineSalesReportItemLOL = async (req, res) => {
     }
 }
 
+export const SalesReportPaymentDetails = async (req, res) => {
+    try {
+        const { FromDate, Todate } = req.query;
+
+        const fromDate = FromDate ? ISOString(FromDate) : ISOString();
+        const toDate = Todate ? ISOString(Todate) : ISOString();
+
+        const result = await new sql.Request()
+            .input("Fromdate", fromDate)
+            .input("Todate", toDate)
+            .query(`EXEC Sales_Invoice_Paid_List @Fromdate, @Todate`);
+
+        const recordset = result.recordset ?? [];
+        if (!recordset.length) return noData(res);
+
+        dataFound(res, recordset);
+    } catch (error) {
+        servError(error, res);
+    }
+}
+
 
 export const SalesGraphCard = async (req, res) => {
     try {
