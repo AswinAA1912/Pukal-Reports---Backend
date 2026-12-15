@@ -55,6 +55,8 @@ import {
     getBatchPresets, saveBatchPreset, deleteBatchPreset
 } from '../controller/Reports/reportsettings.mjs';
 import { getStockDifferenceReport } from '../controller/Reports/stockDifferenceReport.mjs';
+import PurchaseOrder from '../controller/Purchase/PurchaseOrder.mjs';
+import { getpaidDetails } from '../controller/Sales/salesLRreport.mjs';
 
 const ReportRouter = express.Router();
 
@@ -88,6 +90,7 @@ ReportRouter.get('/externalAPI/adminunitEconomics', adminunitEconomicsReport);
 ReportRouter.get('/externalAPI/adminunitEconomicsSync', adminunitEconomicsReportsync);
 ReportRouter.get('/externalAPI/onlineSalesReportLOL', onlineSalesReportLOL);
 ReportRouter.get('/externalAPI/onlineSalesReportItemLOL', onlineSalesReportItemLOL);
+ReportRouter.get('/externalAPI/salesInvoicePaymentDetails', getpaidDetails);
 ReportRouter.get('/externalAPI/SalesGraph', SalesGraphCard);
 ReportRouter.get('/externalAPI/onlinePurchaseReport', onlinePurchaseReport);
 ReportRouter.get('/externalAPI/onlinePurchaseReportItem', onlinePurchaseReportItem);
@@ -112,8 +115,7 @@ ReportRouter.get('/externalAPI/cashbox', CashBoxReport);
 ReportRouter.get('/externalAPI/Bankbox', BankBoxReport);
 ReportRouter.get('/externalAPI/pendingSaleOrder', PendingSaleOrderReport);
 ReportRouter.get('/externalAPI/pendingSaleOrderItem', PendingSaleOrderReportItem);
-ReportRouter.get('/externalAPI/pendingPurchaseOrder', PendingPurchaseeOrderReport);
-ReportRouter.get('/externalAPI/pendingPurchaseOrderItem', PendingPurchaseOrderReportItem);
+ReportRouter.get('/externalAPI/pendingPurchaseOrder', PurchaseOrder.getPurchaseOrder);
 ReportRouter.get('/externalAPI/godownSummaryInstock', GodownInstockSummary);
 ReportRouter.get('/externalAPI/cashListDetailed', CashListDetailedReport);
 ReportRouter.get('/externalAPI/bankListDetailed', BankListDetailedReport);
