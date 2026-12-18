@@ -1,6 +1,11 @@
 import sql from "mssql";
 import { servError, noData, dataFound, invalidInput } from "../../res.mjs";
 import { ISOString } from "../../helper_functions.mjs";
+import {
+    fetchPinInvoiceAndPaymentDetails,
+    buildPinSummaryForRow,
+    resolveTripPinAndPoLinks,
+} from "../Masters/purchaseArrivalLinks.mjs";
 import { iso } from "zod";
 
 export const onlineSalesReport = async (req, res) => {
@@ -1766,20 +1771,29 @@ export const AccountingOutstadingReport = async (req, res) => {
 };
 
 
+const parseBigIntId = (rawVal) => {
+    const cleaned = rawVal !== undefined && rawVal !== null
+        ? String(rawVal).trim().replace(/^["']+|["']+$/g, "").trim()
+        : "";
+    if (!cleaned) return { value: null, missing: true, invalid: false };
+    if (!/^\d+$/.test(cleaned)) return { value: null, missing: false, invalid: true };
+    return { value: cleaned, missing: false, invalid: false };
+};
+
 export const ReportingOnlineTripArrivalList = async (req, res) => {
     try {
         const rawTripId = req.query.Trip_Id ?? req.query.trip_id ?? req.query.TripId ?? req.body?.Trip_Id ?? req.body?.trip_id;
+        const parsed = parseBigIntId(rawTripId);
 
-        const Trip_Id = rawTripId !== undefined && rawTripId !== null
-            ? String(rawTripId).trim().replace(/^["']+|["']+$/g, "").trim()
-            : "";
-
-        if (!Trip_Id) {
+        if (parsed.missing) {
             return invalidInput(res, "Trip_Id is required");
+        }
+        if (parsed.invalid) {
+            return invalidInput(res, "Trip_Id must be a valid integer");
         }
 
         const request = new sql.Request();
-        request.input("Trip_Id", sql.VarChar(100), Trip_Id);
+        request.input("Trip_Id", sql.BigInt, parsed.value);
 
         const result = await request.query("EXEC Reporting_Online_Trip_Arrival_List @Trip_Id");
 
@@ -1789,8 +1803,55 @@ export const ReportingOnlineTripArrivalList = async (req, res) => {
             return noData(res, "No arrival trip details found for given Trip_Id");
         }
 
+        const { poRows, pinRows } = await resolveTripPinAndPoLinks(parsed.value);
+        const { invoiceMap, paymentMap } = await fetchPinInvoiceAndPaymentDetails(
+            pinRows.map((p) => p.PIN_Id)
+        );
+        const matchedPo = poRows[0] ?? null;
+
+        const enrichedDetails = details.map((detail) => {
+            const rowTripId = String(detail.ST_Inv_Id ?? parsed.value);
+            const productMatches = pinRows.filter(
+                (p) => p.Product_Id !== null && p.Product_Id !== undefined && Number(p.Product_Id) === Number(detail.Product_Id)
+            );
+            const matchedPinRows = productMatches.length > 0 ? productMatches : pinRows;
+
+            const pinList = [];
+            matchedPinRows.forEach((p) => {
+                const s = p?.PIN_Id !== null && p?.PIN_Id !== undefined ? String(p.PIN_Id).trim() : '';
+                if (/^\d+$/.test(s) && Number(s) > 0 && !pinList.includes(s)) {
+                    pinList.push(s);
+                }
+            });
+
+            const primaryPinId = pinList[0] ?? null;
+            const primaryPinRow = matchedPinRows.find((p) => String(p.PIN_Id) === primaryPinId) ?? matchedPinRows[0] ?? null;
+            const pinInvNos = Array.from(new Set(matchedPinRows.map((p) => p.Po_Inv_No).filter(Boolean)));
+            const pinSummary = buildPinSummaryForRow(pinList, invoiceMap, paymentMap);
+
+            return {
+                ...detail,
+                Trip_Id: rowTripId,
+                PO_Id: matchedPo?.PO_Id ?? null,
+                Order_Id: matchedPo?.PO_Id ?? null,
+                PO_No: matchedPo?.PO_No ?? null,
+                PO_Date: matchedPo?.PO_Date ?? null,
+                PIN_Id: primaryPinId,
+                Pin_Id: primaryPinId,
+                // Trans_Id on purchase arrival details must reference PIN_Id (never Trip_Id / ST_Inv_Id)
+                Trans_Id: primaryPinId,
+                PIN_Ids: pinList.join(', ') || null,
+                Purchase_Inv_No: primaryPinRow?.Po_Inv_No ?? null,
+                Purchase_Inv_Nos: pinInvNos.join(', ') || null,
+                Ref_Po_Inv_No: primaryPinRow?.Ref_Po_Inv_No ?? null,
+                Purchase_Inv_Date: primaryPinRow?.Po_Entry_Date ?? null,
+                Purchase_Inv_Amount: primaryPinRow?.Total_Invoice_value ?? null,
+                ...pinSummary,
+            };
+        });
+
         dataFound(res, {
-            details,
+            details: enrichedDetails,
             staffDetails
         });
     } catch (error) {
@@ -1800,18 +1861,18 @@ export const ReportingOnlineTripArrivalList = async (req, res) => {
 
 export const ReportingOnlinePurchaseList = async (req, res) => {
     try {
-        const rawTransId = req.query.Trans_Id ?? req.query.trans_id ?? req.query.TransId ?? req.query.PIN_Id ?? req.query.pin_id ?? req.body?.Trans_Id ?? req.body?.trans_id;
+        const rawTransId = req.query.Trans_Id ?? req.query.trans_id ?? req.query.TransId ?? req.query.PIN_Id ?? req.query.pin_id ?? req.query.Pin_Id ?? req.body?.Trans_Id ?? req.body?.trans_id ?? req.body?.PIN_Id;
+        const parsed = parseBigIntId(rawTransId);
 
-        const Trans_Id = rawTransId !== undefined && rawTransId !== null
-            ? String(rawTransId).trim().replace(/^["']+|["']+$/g, "").trim()
-            : "";
-
-        if (!Trans_Id) {
-            return invalidInput(res, "Trans_Id is required");
+        if (parsed.missing) {
+            return invalidInput(res, "Trans_Id (PIN_Id) is required");
+        }
+        if (parsed.invalid) {
+            return invalidInput(res, "Trans_Id (PIN_Id) must be a valid integer");
         }
 
         const request = new sql.Request();
-        request.input("Trans_Id", sql.VarChar(100), Trans_Id);
+        request.input("Trans_Id", sql.BigInt, parsed.value);
 
         const result = await request.query("EXEC Reporting_Online_Purchase_List @Trans_Id");
 
@@ -1845,17 +1906,17 @@ export const ReportingOnlinePurchaseList = async (req, res) => {
 export const ReportingOnlinePurchasePaymentList = async (req, res) => {
     try {
         const rawPinId = req.query.Trans_Id ?? req.query.trans_id ?? req.query.TransId ?? req.query.Pin_Id ?? req.query.pin_id ?? req.query.PIN_Id ?? req.body?.Trans_Id ?? req.body?.Pin_Id ?? req.body?.PIN_Id;
+        const parsed = parseBigIntId(rawPinId);
 
-        const Pin_Id = rawPinId !== undefined && rawPinId !== null
-            ? String(rawPinId).trim().replace(/^["']+|["']+$/g, "").trim()
-            : "";
-
-        if (!Pin_Id) {
+        if (parsed.missing) {
             return invalidInput(res, "Trans_Id (Pin_Id) is required");
+        }
+        if (parsed.invalid) {
+            return invalidInput(res, "Trans_Id (Pin_Id) must be a valid integer");
         }
 
         const request = new sql.Request();
-        request.input("Pin_Id", sql.VarChar(100), Pin_Id);
+        request.input("Pin_Id", sql.BigInt, parsed.value);
 
         const result = await request.query("EXEC Reporting_Online_Purchase_Payment_List @Pin_Id");
 
@@ -1874,17 +1935,17 @@ export const ReportingOnlinePurchasePaymentList = async (req, res) => {
 export const ReportingOnlinePaymentList = async (req, res) => {
     try {
         const rawTransId = req.query.Trans_Id ?? req.query.trans_id ?? req.query.TransId ?? req.query.pay_id ?? req.query.payment_id ?? req.body?.Trans_Id ?? req.body?.pay_id;
+        const parsed = parseBigIntId(rawTransId);
 
-        const Trans_Id = rawTransId !== undefined && rawTransId !== null
-            ? String(rawTransId).trim().replace(/^["']+|["']+$/g, "").trim()
-            : "";
-
-        if (!Trans_Id) {
+        if (parsed.missing) {
             return invalidInput(res, "Trans_Id is required");
+        }
+        if (parsed.invalid) {
+            return invalidInput(res, "Trans_Id must be a valid integer");
         }
 
         const request = new sql.Request();
-        request.input("Trans_Id", sql.VarChar(100), Trans_Id);
+        request.input("Trans_Id", sql.BigInt, parsed.value);
 
         const result = await request.query("EXEC Reporting_Online_Payment_List @Trans_Id");
 
@@ -1915,17 +1976,17 @@ export const ReportingOnlinePaymentList = async (req, res) => {
 export const ReportingOnlineJournalList = async (req, res) => {
     try {
         const rawTransId = req.query.Trans_Id ?? req.query.trans_id ?? req.query.TransId ?? req.query.JournalId ?? req.query.journal_id ?? req.body?.Trans_Id ?? req.body?.JournalId;
+        const parsed = parseBigIntId(rawTransId);
 
-        const Trans_Id = rawTransId !== undefined && rawTransId !== null
-            ? String(rawTransId).trim().replace(/^["']+|["']+$/g, "").trim()
-            : "";
-
-        if (!Trans_Id) {
+        if (parsed.missing) {
             return invalidInput(res, "Trans_Id is required");
+        }
+        if (parsed.invalid) {
+            return invalidInput(res, "Trans_Id must be a valid integer");
         }
 
         const request = new sql.Request();
-        request.input("Trans_Id", sql.VarChar(100), Trans_Id);
+        request.input("Trans_Id", sql.BigInt, parsed.value);
 
         const result = await request.query("EXEC Reporting_Online_Journal_List @Trans_Id");
 

@@ -261,9 +261,9 @@ const PurchaseDelivery: React.FC = () => {
                     d.id?.toLowerCase().includes(cleanOrder.toLowerCase())
                 );
                 if (matching) {
-                    const fromTrans = toCleanSingleId((matching as any).transId || (matching as any).OrderId || (matching as any).trans_id);
-                    if (fromTrans !== null && String(fromTrans) !== String(matching.purOrderNo).trim()) {
-                        targetPoId = fromTrans;
+                    const fromPo = toCleanSingleId((matching as any).poId || (matching as any).OrderId);
+                    if (fromPo !== null && String(fromPo) !== String(matching.purOrderNo).trim()) {
+                        targetPoId = fromPo;
                     }
                 }
             }
@@ -372,7 +372,7 @@ const PurchaseDelivery: React.FC = () => {
                         const batchStr = item.Batch ? String(item.Batch).trim() : (matchedTrip?.Batch_No ? String(matchedTrip.Batch_No).trim() : "-");
                         const tonnageStr = qty > 0 ? formatKgQuantity(qty) : "-";
                         const itemTripId = matchedTrip?.Trip_Id || (item as any).Trip_Id || (item as any).tripId;
-                        const itemTransId = item.Trans_Id || (item as any).trans_id || (item as any).PIN_Id || (item as any).pin_id || (matchedTrip as any)?.OrderId;
+                        const itemPinId = item.Trans_Id || (item as any).trans_id || (item as any).PIN_Id || (item as any).pin_id;
 
                         return {
                             id: `pd-live-${item.invoice_no || idx}-${idx + 1}`,
@@ -385,8 +385,8 @@ const PurchaseDelivery: React.FC = () => {
                             inwardBatchWithItemName: `${rawProd}${qtyText}${batchText}`,
                             purOrderNo: cleanOrder,
                             inwardJouNo: inwardJou,
-                            purInvNo: (paymentInvoiceNo && paymentInvoiceNo !== "-") ? paymentInvoiceNo : "-",
-                            paymentNo: "-",
+                            purInvNo: invNo || "-",
+                            paymentNo: (paymentInvoiceNo && paymentInvoiceNo !== "-") ? paymentInvoiceNo : "-",
                             paymentAmt: paidAmt,
                             status: (!isCancelled && isPaymentDone) ? "COMPLETED" : "NOT COMPLETED",
                             orderDate: item.Ledger_Date ? dayjs(item.Ledger_Date).format("YYYY-MM-DD") : dayjs().format("YYYY-MM-DD"),
@@ -395,7 +395,10 @@ const PurchaseDelivery: React.FC = () => {
                             partyAddress: item.Reatailer_Address || item.Party_Address || "-",
                             remarks: item.Narration || "-",
                             tripId: itemTripId,
-                            transId: itemTransId ? String(itemTransId) : undefined,
+                            poId: targetPoId ?? undefined,
+                            OrderId: targetPoId ?? undefined,
+                            pinId: itemPinId ? String(itemPinId) : undefined,
+                            transId: itemPinId ? String(itemPinId) : undefined,
                         };
                     });
 
@@ -478,6 +481,10 @@ const PurchaseDelivery: React.FC = () => {
                             allPaymentNos: [],
                             tripId: tripIds[0] || (first as any).tripId,
                             allTripIds: tripIds,
+                            poId: (first as any).poId,
+                            OrderId: (first as any).OrderId,
+                            pinId: transIds[0] ? String(transIds[0]) : (first as any).pinId,
+                            allPinIds: transIds,
                             transId: transIds[0] ? String(transIds[0]) : (first as any).transId,
                             allTransIds: transIds,
                             poItems: livePoItems,
@@ -698,20 +705,15 @@ const PurchaseDelivery: React.FC = () => {
                 const str = String(val).trim();
                 if (/^\d+$/.test(str) && Number(str) > 0) {
                     candidateTransIds.add(str);
-                    return;
-                }
-                const match = str.match(/\d+$/);
-                if (match && match[0] && Number(match[0]) > 0) {
-                    candidateTransIds.add(match[0]);
                 }
             };
 
+            inspect(row.pinId);
+            inspect((row as any).PIN_Id);
             inspect(row.transId);
             inspect((row as any).Trans_Id);
-            inspect((row as any).PIN_Id);
-            inspect(row.purInvNo);
+            (row.allPinIds || []).forEach(inspect);
             (row.allTransIds || []).forEach(inspect);
-            (row.allPurInvNos || []).forEach(inspect);
         });
 
         const unCachedIds = Array.from(candidateTransIds).filter((tId) => !onlinePaymentMap[tId]);
@@ -1823,9 +1825,19 @@ const PurchaseDelivery: React.FC = () => {
                                                 {/* PAYMENT INVOICE */}
                                                 <TableCell
                                                     align={(() => {
-                                                        const rowTransId = row.transId ? String(row.transId).trim() : "";
-                                                        const livePayments = rowTransId ? onlinePaymentMap[rowTransId] : undefined;
-                                                        const count = livePayments ? livePayments.length : (row.paymentCount || (row.paymentNo && row.paymentNo !== "-" ? 1 : 0));
+                                                        const pinKeys = Array.from(new Set([
+                                                            row.pinId,
+                                                            row.transId,
+                                                            ...(row.allPinIds || []),
+                                                            ...(row.allTransIds || []),
+                                                        ].map((v) => String(v || "").trim()).filter((v) => /^\d+$/.test(v))));
+                                                        const livePaymentsMap = new Map<string, PurchasePaymentListItem>();
+                                                        pinKeys.forEach((k) => {
+                                                            (onlinePaymentMap[k] || []).forEach((p) => {
+                                                                livePaymentsMap.set(`${p.Particulars}-${p.Trans_Id}-${p.Invoice_no}`, p);
+                                                            });
+                                                        });
+                                                        const count = livePaymentsMap.size > 0 ? livePaymentsMap.size : (row.paymentCount || (row.paymentNo && row.paymentNo !== "-" ? 1 : 0));
                                                         return count > 1 ? "center" : "left";
                                                     })()}
                                                     onClick={(e) => {
@@ -1844,8 +1856,19 @@ const PurchaseDelivery: React.FC = () => {
                                                     }}
                                                 >
                                                     {(() => {
-                                                        const rowTransId = row.transId ? String(row.transId).trim() : "";
-                                                        const livePayments = rowTransId ? onlinePaymentMap[rowTransId] : undefined;
+                                                        const pinKeys = Array.from(new Set([
+                                                            row.pinId,
+                                                            row.transId,
+                                                            ...(row.allPinIds || []),
+                                                            ...(row.allTransIds || []),
+                                                        ].map((v) => String(v || "").trim()).filter((v) => /^\d+$/.test(v))));
+                                                        const livePaymentsMap = new Map<string, PurchasePaymentListItem>();
+                                                        pinKeys.forEach((k) => {
+                                                            (onlinePaymentMap[k] || []).forEach((p) => {
+                                                                livePaymentsMap.set(`${p.Particulars}-${p.Trans_Id}-${p.Invoice_no}`, p);
+                                                            });
+                                                        });
+                                                        const livePayments = Array.from(livePaymentsMap.values());
 
                                                         if (livePayments && livePayments.length > 0) {
                                                             if (livePayments.length > 1) {

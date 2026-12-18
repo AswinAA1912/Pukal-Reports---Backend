@@ -81,6 +81,9 @@ export interface PurchaseDeliveryItem {
 
   // Combining and transaction details modal fields
   transId?: string;
+  pinId?: string | number;
+  allPinIds?: (string | number)[];
+  poId?: string | number;
   retailerName?: string;
   partyAddress?: string;
   brokerName?: string;
@@ -287,7 +290,13 @@ export const PurchaseDeliveryService = {
           }
         }
       });
-      return buildPurchaseDeliveryDataset(raw.purchaseOrders, raw.purchaseInvoices, raw.tripItems, paymentsMap);
+      return buildPurchaseDeliveryDataset(
+        raw.purchaseOrders,
+        raw.purchaseInvoices,
+        raw.tripItems,
+        paymentsMap,
+        raw.arrivalEntries
+      );
     } catch (err) {
       console.error("Error loading live purchase delivery data:", err);
       return [];

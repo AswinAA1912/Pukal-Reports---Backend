@@ -184,7 +184,7 @@ export const PurchaseTransactionDetailsDialog: React.FC<PurchaseTransactionDetai
     const [journalDetailsMap, setJournalDetailsMap] = useState<Record<string, JournalDetailsResponseData>>({});
     const [loadingPaymentOrJournal, setLoadingPaymentOrJournal] = useState<boolean>(false);
 
-    // Helper to resolve Trip_Id from any inward row or current item
+    // Helper to resolve Trip_Id from any inward row or current item (pure integer IDs only)
     const resolveInwardTripId = (inw?: any): string | number | null => {
         if (!inw && !item) return null;
         const candidates = [
@@ -194,50 +194,39 @@ export const PurchaseTransactionDetailsDialog: React.FC<PurchaseTransactionDetai
             inw?.trip_id,
             (item as any)?.tripId,
             (item as any)?.Trip_Id,
-            inw?.vouNo,
-            inw?.billNo,
-            (item as any)?.inwardJouNo,
+            ...((item as any)?.allTripIds || []),
         ];
         for (const c of candidates) {
             if (c === undefined || c === null || c === "" || c === "-") continue;
             const strVal = String(c).trim();
             if (/^\d+$/.test(strVal) && Number(strVal) > 0) {
                 return strVal;
-            }
-            const match = strVal.match(/\d+$/);
-            if (match && match[0] && Number(match[0]) > 0) {
-                return match[0];
             }
         }
         return null;
     };
 
-    // Helper to resolve Trans_Id / PIN_Id from any invoice row or current item
+    // Helper to resolve PIN_Id (Trans_Id) from any invoice row or current item (pure integer IDs only)
     const resolveInvoiceTransId = (inv?: any): string | null => {
         if (!inv && !item) return null;
         const candidates = [
+            inv?.pinId,
+            inv?.PIN_Id,
             inv?.transId,
             inv?.Trans_Id,
-            inv?.PIN_Id,
-            inv?.pinId,
             inv?.POI_St_Id,
+            (item as any)?.pinId,
+            (item as any)?.PIN_Id,
             (item as any)?.transId,
             (item as any)?.Trans_Id,
-            (item as any)?.PIN_Id,
-            inv?.vouNo,
-            inv?.refNumber,
-            inv?.refNo,
-            (item as any)?.purInvNo,
+            ...((item as any)?.allPinIds || []),
+            ...((item as any)?.allTransIds || []),
         ];
         for (const c of candidates) {
             if (c === undefined || c === null || c === "" || c === "-") continue;
             const strVal = String(c).trim();
             if (/^\d+$/.test(strVal) && Number(strVal) > 0) {
                 return strVal;
-            }
-            const match = strVal.match(/\d+$/);
-            if (match && match[0] && Number(match[0]) > 0) {
-                return match[0];
             }
         }
         return null;
@@ -272,10 +261,12 @@ export const PurchaseTransactionDetailsDialog: React.FC<PurchaseTransactionDetai
                 }
             };
 
-            addIdCandidate(item.transId);
+            addIdCandidate((item as any).poId);
+            addIdCandidate((item as any).OrderId);
             addIdCandidate(item.purOrderNo);
             (siblingRows || []).forEach((sib) => {
-                addIdCandidate(sib.transId);
+                addIdCandidate((sib as any).poId);
+                addIdCandidate((sib as any).OrderId);
                 addIdCandidate(sib.purOrderNo);
             });
 
@@ -330,31 +321,20 @@ export const PurchaseTransactionDetailsDialog: React.FC<PurchaseTransactionDetai
             const strVal = String(val).trim();
             if (/^\d+$/.test(strVal) && Number(strVal) > 0) {
                 tripIdsToFetch.add(strVal);
-                return;
-            }
-            const match = strVal.match(/\d+$/);
-            if (match && match[0] && Number(match[0]) > 0) {
-                tripIdsToFetch.add(match[0]);
             }
         };
 
         inspectCandidate(item.tripId);
         inspectCandidate((item as any).Trip_Id);
-        inspectCandidate(item.inwardJouNo);
         (item.allTripIds || []).forEach(inspectCandidate);
-        (item.allInwardJous || []).forEach(inspectCandidate);
         (item.inwardDetails || []).forEach((inw: any) => {
             inspectCandidate(inw.tripId);
             inspectCandidate(inw.Trip_Id);
-            inspectCandidate(inw.billNo);
-            inspectCandidate(inw.vouNo);
         });
         (siblingRows || []).forEach((sib: any) => {
             inspectCandidate(sib.tripId);
             inspectCandidate(sib.Trip_Id);
-            inspectCandidate(sib.inwardJouNo);
             (sib.allTripIds || []).forEach(inspectCandidate);
-            (sib.allInwardJous || []).forEach(inspectCandidate);
         });
 
         const unCachedIds = Array.from(tripIdsToFetch).filter((tId) => !tripArrivalMap[tId]);
@@ -397,49 +377,63 @@ export const PurchaseTransactionDetailsDialog: React.FC<PurchaseTransactionDetai
         };
     }, [open, item, siblingRows, tripArrivalMap]);
 
+    // Shared collector for validated numeric PIN_Ids (Trans_Id for Purchase Invoice/Payment APIs; never Trip_Id/ST_Inv_Id)
+    const collectCandidatePinIds = (): string[] => {
+        if (!item) return [];
+        const pinIds = new Set<string>();
+        const inspectCandidate = (val: any) => {
+            if (val === undefined || val === null || val === "" || val === "-") return;
+            const strVal = String(val).trim();
+            if (/^\d+$/.test(strVal) && Number(strVal) > 0) {
+                pinIds.add(strVal);
+            }
+        };
+        const inspectCsv = (val: any) => {
+            if (!val) return;
+            String(val).split(",").forEach(inspectCandidate);
+        };
+
+        inspectCandidate((item as any).pinId);
+        inspectCandidate((item as any).PIN_Id);
+        inspectCandidate(item.transId);
+        inspectCandidate((item as any).Trans_Id);
+        ((item as any).allPinIds || []).forEach(inspectCandidate);
+        ((item as any).allTransIds || []).forEach(inspectCandidate);
+        (item.invoiceDetails || []).forEach((inv: any) => {
+            inspectCandidate(inv.pinId);
+            inspectCandidate(inv.PIN_Id);
+            inspectCandidate(inv.transId);
+            inspectCandidate(inv.Trans_Id);
+        });
+        (extraOrderDetails || []).forEach((extra: any) => {
+            inspectCandidate(extra.Trans_Id);
+            inspectCandidate(extra.PIN_Id);
+        });
+        (siblingRows || []).forEach((sib: any) => {
+            inspectCandidate(sib.pinId);
+            inspectCandidate(sib.PIN_Id);
+            inspectCandidate(sib.transId);
+            inspectCandidate(sib.Trans_Id);
+            (sib.allPinIds || []).forEach(inspectCandidate);
+            (sib.allTransIds || []).forEach(inspectCandidate);
+        });
+        Object.values(tripArrivalMap).forEach((entry) => {
+            (entry?.details || []).forEach((d: any) => {
+                inspectCandidate(d?.PIN_Id);
+                inspectCandidate(d?.Pin_Id);
+                inspectCsv(d?.PIN_Ids);
+            });
+        });
+
+        return Array.from(pinIds);
+    };
+
     // Fetch live Purchase Invoice Data (Dataset 1-4) from Reporting_Online_Purchase_List
     useEffect(() => {
         let isMounted = true;
         if (!open || !item) return;
 
-        const transIdsToFetch = new Set<string>();
-
-        const inspectCandidate = (val: any) => {
-            if (val === undefined || val === null || val === "" || val === "-") return;
-            const strVal = String(val).trim();
-            if (/^\d+$/.test(strVal) && Number(strVal) > 0) {
-                transIdsToFetch.add(strVal);
-                return;
-            }
-            const match = strVal.match(/\d+$/);
-            if (match && match[0] && Number(match[0]) > 0) {
-                transIdsToFetch.add(match[0]);
-            }
-        };
-
-        inspectCandidate(item.transId);
-        inspectCandidate((item as any).Trans_Id);
-        inspectCandidate((item as any).PIN_Id);
-        inspectCandidate(item.purInvNo);
-        ((item as any).allTransIds || []).forEach(inspectCandidate);
-        (item.allPurInvNos || []).forEach(inspectCandidate);
-        (item.invoiceDetails || []).forEach((inv: any) => {
-            inspectCandidate(inv.transId);
-            inspectCandidate(inv.Trans_Id);
-            inspectCandidate(inv.PIN_Id);
-            inspectCandidate(inv.vouNo);
-            inspectCandidate(inv.refNumber);
-        });
-        (siblingRows || []).forEach((sib: any) => {
-            inspectCandidate(sib.transId);
-            inspectCandidate(sib.Trans_Id);
-            inspectCandidate(sib.PIN_Id);
-            inspectCandidate(sib.purInvNo);
-            (sib.allTransIds || []).forEach(inspectCandidate);
-            (sib.allPurInvNos || []).forEach(inspectCandidate);
-        });
-
-        const unCachedIds = Array.from(transIdsToFetch).filter((tId) => !purchaseInvoiceMap[tId]);
+        const unCachedIds = collectCandidatePinIds().filter((tId) => !purchaseInvoiceMap[tId]);
         if (unCachedIds.length === 0) return;
 
         setLoadingPurchaseInvoice(true);
@@ -479,51 +473,14 @@ export const PurchaseTransactionDetailsDialog: React.FC<PurchaseTransactionDetai
         return () => {
             isMounted = false;
         };
-    }, [open, item, siblingRows, purchaseInvoiceMap]);
+    }, [open, item, siblingRows, extraOrderDetails, tripArrivalMap, purchaseInvoiceMap]);
 
     // Fetch live Purchase Payment List (from Reporting_Online_Purchase_Payment_List)
     useEffect(() => {
         let isMounted = true;
         if (!open || !item) return;
 
-        const pinIdsToFetch = new Set<string>();
-
-        const inspectCandidate = (val: any) => {
-            if (val === undefined || val === null || val === "" || val === "-") return;
-            const strVal = String(val).trim();
-            if (/^\d+$/.test(strVal) && Number(strVal) > 0) {
-                pinIdsToFetch.add(strVal);
-                return;
-            }
-            const match = strVal.match(/\d+$/);
-            if (match && match[0] && Number(match[0]) > 0) {
-                pinIdsToFetch.add(match[0]);
-            }
-        };
-
-        inspectCandidate(item.transId);
-        inspectCandidate((item as any).Trans_Id);
-        inspectCandidate((item as any).PIN_Id);
-        inspectCandidate(item.purInvNo);
-        ((item as any).allTransIds || []).forEach(inspectCandidate);
-        (item.allPurInvNos || []).forEach(inspectCandidate);
-        (item.invoiceDetails || []).forEach((inv: any) => {
-            inspectCandidate(inv.transId);
-            inspectCandidate(inv.Trans_Id);
-            inspectCandidate(inv.PIN_Id);
-            inspectCandidate(inv.vouNo);
-            inspectCandidate(inv.refNumber);
-        });
-        (siblingRows || []).forEach((sib: any) => {
-            inspectCandidate(sib.transId);
-            inspectCandidate(sib.Trans_Id);
-            inspectCandidate(sib.PIN_Id);
-            inspectCandidate(sib.purInvNo);
-            (sib.allTransIds || []).forEach(inspectCandidate);
-            (sib.allPurInvNos || []).forEach(inspectCandidate);
-        });
-
-        const unCachedIds = Array.from(pinIdsToFetch).filter((id) => !purchasePaymentMap[id]);
+        const unCachedIds = collectCandidatePinIds().filter((id) => !purchasePaymentMap[id]);
         if (unCachedIds.length === 0) return;
 
         setLoadingPurchasePayment(true);
@@ -557,7 +514,7 @@ export const PurchaseTransactionDetailsDialog: React.FC<PurchaseTransactionDetai
         return () => {
             isMounted = false;
         };
-    }, [open, item, siblingRows, purchasePaymentMap]);
+    }, [open, item, siblingRows, extraOrderDetails, tripArrivalMap, purchasePaymentMap]);
 
     // Fetch live Payment Details or Journal Details when a Payment row is selected
     useEffect(() => {
@@ -981,10 +938,18 @@ export const PurchaseTransactionDetailsDialog: React.FC<PurchaseTransactionDetai
 
     // Payment records to display in Tab 3 (Payment - 9 columns matching photo)
     const displayPayments = (() => {
-        const rowTransId = resolveInvoiceTransId(item);
-        const livePaymentList = rowTransId ? purchasePaymentMap[rowTransId] : undefined;
+        const candidatePinIds = collectCandidatePinIds();
 
-        if (livePaymentList && livePaymentList.length > 0) {
+        const livePayDedup = new Map<string, PurchasePaymentListItem>();
+        candidatePinIds.forEach((pinId) => {
+            (purchasePaymentMap[pinId] || []).forEach((p) => {
+                livePayDedup.set(`${p.Particulars}-${p.Trans_Id}-${p.Invoice_no}-${p.PIN_Id}`, p);
+            });
+        });
+        const livePaymentList = Array.from(livePayDedup.values());
+        const rowTransId = resolveInvoiceTransId(item);
+
+        if (livePaymentList.length > 0) {
             return livePaymentList.map((p, idx) => {
                 const isJournal = String(p.Particulars || "").toUpperCase().includes("JOURNAL");
                 const dr = Number(p.Dr_Amount) || 0;
