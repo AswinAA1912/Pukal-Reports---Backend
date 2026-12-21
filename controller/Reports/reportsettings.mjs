@@ -274,11 +274,13 @@ export const getReportList = async (req, res) => {
             );
 
             if (!report) {
+                const isMobile = normalizeMobileFlag(row.Mobile);
                 report = {
                     Report_Id: row.Report_Id,
                     Report_Name: row.Report_Name,
                     Parent_Report: row.Parent_Report,
-                    Mobile: row.Mobile ? 1 : 0,
+                    Mobile: isMobile,
+                    isMobile: isMobile === 1,
                     CreatedBy: row.CreatedBy,
                     CreatedByName: row.CreatedByName || "-",
                     CreatedAt: row.CreatedAt,
