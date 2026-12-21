@@ -1,6 +1,12 @@
 import sql from "mssql";
 import { servError, noData, dataFound } from "../../res.mjs";
 
+const normalizeMobileFlag = (value) => (
+    value === 1 || value === true || value === "1" || String(value).trim().toLowerCase() === "true"
+        ? 1
+        : 0
+);
+
 export const MenuSettings = async (req, res) => {
     try {
 
@@ -103,8 +109,12 @@ export const saveReportSettings = async (req, res) => {
             abstractSP,
             expandedSP,
             createdBy,
-            presetConfig
+            presetConfig,
+            mobile,
+            Mobile
         } = req.body;
+
+        const mobileFlag = normalizeMobileFlag(mobile !== undefined ? mobile : Mobile);
 
         if (
             !reportName ||
@@ -123,13 +133,14 @@ export const saveReportSettings = async (req, res) => {
             .input("Report_Name", sql.VarChar, reportName)
             .input("Parent_Report", sql.VarChar, parentReport)
             .input("CreatedBy", sql.Int, createdBy || 0)
+            .input("Mobile", sql.Int, mobileFlag)
             .input("Preset_Config", sql.NVarChar, presetConfig ? (typeof presetConfig === "string" ? presetConfig : JSON.stringify(presetConfig)) : null)
             .query(`
                 INSERT INTO tbl_ERP_Report
-                (Report_Name, Parent_Report, CreatedBy, CreatedAt, Preset_Config)
+                (Report_Name, Parent_Report, CreatedBy, CreatedAt, Preset_Config, Mobile)
                 OUTPUT INSERTED.Report_Id
                 VALUES
-                (@Report_Name, @Parent_Report, @CreatedBy, GETDATE(), @Preset_Config)
+                (@Report_Name, @Parent_Report, @CreatedBy, GETDATE(), @Preset_Config, @Mobile)
             `);
 
         if (!reportResult.recordset?.length) {
@@ -233,6 +244,7 @@ export const getReportList = async (req, res) => {
                 r.Report_Id,
                 r.Report_Name,
                 r.Parent_Report,
+                ISNULL(r.Mobile, 0) AS Mobile,
                 r.CreatedBy,
                 u.Name AS CreatedByName,
                 r.CreatedAt,
@@ -266,6 +278,7 @@ export const getReportList = async (req, res) => {
                     Report_Id: row.Report_Id,
                     Report_Name: row.Report_Name,
                     Parent_Report: row.Parent_Report,
+                    Mobile: row.Mobile ? 1 : 0,
                     CreatedBy: row.CreatedBy,
                     CreatedByName: row.CreatedByName || "-",
                     CreatedAt: row.CreatedAt,
@@ -308,7 +321,7 @@ export const getReportEditData = async (req, res) => {
         /* ================= REPORT INFO ================= */
 
         const reportResult = await sql.query`
-            SELECT Report_Id, Report_Name, Parent_Report, Preset_Config
+            SELECT Report_Id, Report_Name, Parent_Report, Preset_Config, ISNULL(Mobile, 0) AS Mobile
             FROM tbl_ERP_Report
             WHERE Report_Id = ${reportId}
         `;
@@ -389,7 +402,8 @@ export const updateReportSettings = async (req, res) => {
     const transaction = new sql.Transaction();
 
     try {
-        const { reportId, typeId, columns, reportName, presetConfig } = req.body;
+        const { reportId, typeId, columns, reportName, presetConfig, mobile, Mobile } = req.body;
+        const rawMobile = mobile !== undefined ? mobile : Mobile;
 
         if (!reportId || !typeId) {
             return res.status(400).json({ message: "Invalid payload" });
@@ -397,8 +411,8 @@ export const updateReportSettings = async (req, res) => {
 
         await transaction.begin();
 
-        /* ðŸ”¥ UPDATE REPORT NAME IF PROVIDED */
-        if (reportName || presetConfig !== undefined) {
+        /* ðŸ”¥ UPDATE REPORT NAME / PRESET / MOBILE IF PROVIDED */
+        if (reportName || presetConfig !== undefined || rawMobile !== undefined) {
             const reqQuery = new sql.Request(transaction)
                 .input("Report_Id", sql.Int, reportId);
 
@@ -411,6 +425,11 @@ export const updateReportSettings = async (req, res) => {
                 reqQuery.input("Preset_Config", sql.NVarChar, presetConfig ? (typeof presetConfig === "string" ? presetConfig : JSON.stringify(presetConfig)) : null);
                 setClauses.push("Preset_Config = @Preset_Config");
             }
+            if (rawMobile !== undefined) {
+                const mobileFlag = normalizeMobileFlag(rawMobile);
+                reqQuery.input("Mobile", sql.Int, mobileFlag);
+                setClauses.push("Mobile = @Mobile");
+            }
 
             if (setClauses.length > 0) {
                 await reqQuery.query(`
@@ -421,36 +440,38 @@ export const updateReportSettings = async (req, res) => {
             }
         }
 
-        /* ðŸ”¥ DELETE OLD */
-        await new sql.Request(transaction)
-            .input("Report_Id", sql.Int, reportId)
-            .input("Type_Id", sql.Int, typeId)
-            .query(`
-                DELETE FROM tbl_ERP_Report_Fileds
-                WHERE Report_Id = @Report_Id AND Type_Id = @Type_Id
-            `);
-
-        /* ðŸ”¥ INSERT NEW */
-        let fieldIndex = 1;
-
-        for (let col of columns) {
-            if (!col.enabled) continue;
-
+        if (Array.isArray(columns)) {
+            /* ðŸ”¥ DELETE OLD */
             await new sql.Request(transaction)
                 .input("Report_Id", sql.Int, reportId)
                 .input("Type_Id", sql.Int, typeId)
-                .input("Field_Id", sql.Int, fieldIndex++)
-                .input("Field_Name", sql.VarChar, col.key)
-                .input("Fied_Data", sql.VarChar, col.dataType)
-                .input("Enable_By", sql.Int, 1)
-                .input("Order_By", sql.Int, col.order ?? 0)
-                .input("Group_By", sql.Int, col.groupBy ?? 0)
                 .query(`
-                    INSERT INTO tbl_ERP_Report_Fileds
-                    (Report_Id, Type_Id, Field_Id, Field_Name, Fied_Data, Enable_By, Order_By, Group_By)
-                    VALUES
-                    (@Report_Id, @Type_Id, @Field_Id, @Field_Name, @Fied_Data, @Enable_By, @Order_By, @Group_By)
+                    DELETE FROM tbl_ERP_Report_Fileds
+                    WHERE Report_Id = @Report_Id AND Type_Id = @Type_Id
                 `);
+
+            /* ðŸ”¥ INSERT NEW */
+            let fieldIndex = 1;
+
+            for (let col of columns) {
+                if (!col.enabled) continue;
+
+                await new sql.Request(transaction)
+                    .input("Report_Id", sql.Int, reportId)
+                    .input("Type_Id", sql.Int, typeId)
+                    .input("Field_Id", sql.Int, fieldIndex++)
+                    .input("Field_Name", sql.VarChar, col.key)
+                    .input("Fied_Data", sql.VarChar, col.dataType)
+                    .input("Enable_By", sql.Int, 1)
+                    .input("Order_By", sql.Int, col.order ?? 0)
+                    .input("Group_By", sql.Int, col.groupBy ?? 0)
+                    .query(`
+                        INSERT INTO tbl_ERP_Report_Fileds
+                        (Report_Id, Type_Id, Field_Id, Field_Name, Fied_Data, Enable_By, Order_By, Group_By)
+                        VALUES
+                        (@Report_Id, @Type_Id, @Field_Id, @Field_Name, @Fied_Data, @Enable_By, @Order_By, @Group_By)
+                    `);
+            }
         }
 
         await transaction.commit();
@@ -472,7 +493,7 @@ export const getReportsByParent = async (req, res) => {
         }
 
         const result = await sql.query`
-            SELECT Report_Id, Report_Name, Preset_Config
+            SELECT Report_Id, Report_Name, Preset_Config, ISNULL(Mobile, 0) AS Mobile
             FROM tbl_ERP_Report
             WHERE Parent_Report = ${parentReport}
         `;
