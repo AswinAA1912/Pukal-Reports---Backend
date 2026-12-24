@@ -180,14 +180,15 @@ export const onlineSalesReportItemLOL = async (req, res) => {
 
 export const SalesReportPaymentDetails = async (req, res) => {
     try {
-        const { FromDate, Todate } = req.query;
+        const rawFromDate = req.query.Fromdate ?? req.query.FromDate ?? req.query.fromDate;
+        const rawToDate = req.query.Todate ?? req.query.ToDate ?? req.query.toDate;
 
-        const fromDate = FromDate ? ISOString(FromDate) : ISOString();
-        const toDate = Todate ? ISOString(Todate) : ISOString();
+        const fromDate = rawFromDate ? ISOString(rawFromDate) : ISOString();
+        const toDate = rawToDate ? ISOString(rawToDate) : ISOString();
 
         const result = await new sql.Request()
-            .input("Fromdate", fromDate)
-            .input("Todate", toDate)
+            .input("Fromdate", sql.Date, fromDate)
+            .input("Todate", sql.Date, toDate)
             .query(`EXEC Sales_Invoice_Paid_List @Fromdate, @Todate`);
 
         const recordset = result.recordset ?? [];
@@ -197,7 +198,7 @@ export const SalesReportPaymentDetails = async (req, res) => {
     } catch (error) {
         servError(error, res);
     }
-}
+};
 
 
 export const SalesGraphCard = async (req, res) => {
