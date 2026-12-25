@@ -595,6 +595,34 @@ export const costingReport = async (req, res) => {
 
 };
 
+export const directExpenseCostingReport = async (req, res) => {
+    try {
+        const rawFromDate = req.query.Fromdate ?? req.query.FromDate ?? req.query.fromDate;
+        const rawToDate = req.query.Todate ?? req.query.ToDate ?? req.query.toDate;
+
+        const fromDate = rawFromDate ? ISOString(rawFromDate) : ISOString();
+        const toDate = rawToDate ? ISOString(rawToDate) : ISOString();
+
+        const result = await new sql.Request()
+            .input("Fromdate", fromDate)
+            .input("Todate", toDate)
+            .query(`EXEC Reporting_Direct_Expense_Costing_SP @Fromdate, @Todate`);
+
+        const [rows, directExpenseAccounts] = result.recordsets || [];
+
+        if (!rows || rows.length === 0) {
+            return noData(res);
+        }
+
+        dataFound(res, {
+            rows,
+            directExpenseAccounts: directExpenseAccounts ?? [],
+        });
+    } catch (error) {
+        servError(error, res);
+    }
+};
+
 export const DebtorsCreditors = async (req, res) => {
     try {
         const { Fromdate, Todate } = req.query;

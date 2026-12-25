@@ -1,4 +1,4 @@
-﻿import express from 'express';
+import express from 'express';
 import stockAndPurchase from '../controller/Reports/stockAndPurchase.mjs';
 import storageStockReport from '../controller/Reports/storageStockReport.mjs';
 import expences from '../controller/Masters/expences.mjs';
@@ -6,7 +6,7 @@ import {
     onlineSalesReport, onlineSalesReportItem, unitEconomicsReport, onlineSalesReportLOL, onlineSalesReportItemLOL, SalesGraphCard, onlinePurchaseReport,
     onlinePurchaseReportItem, PurchaseGraphCard, SaleOrderReport, SaleOrderReportItem, PurchaseOrderReport, PurchaseOrderItemReport,
     StockValueGraph, StockValueReport, StaffBasedReport, costcenterList, StaffBasedReportLOS,
-    OnlinePaymentReport, costingReport, DebtorsCreditors, StaffBasedCount, DayAbstractReport, DayStockAbstractReport,
+    OnlinePaymentReport, costingReport, directExpenseCostingReport, DebtorsCreditors, StaffBasedCount, DayAbstractReport, DayStockAbstractReport,
     CashBoxReport, PendingSaleOrderReport, PendingSaleOrderReportItem,
     adminunitEconomicsReport,
     adminunitEconomicsReportsync,
@@ -103,6 +103,7 @@ ReportRouter.get('/externalAPI/PurchaseOrderReportItem', PurchaseOrderItemReport
 ReportRouter.get('/externalAPI/StockValueGraph', StockValueGraph);
 ReportRouter.get('/externalAPI/expenses', OnlinePaymentReport);
 ReportRouter.get('/externalAPI/costing', costingReport);
+ReportRouter.get('/externalAPI/directExpenseCosting', directExpenseCostingReport);
 ReportRouter.get('/externalAPI/stockValue', StockValueReport);
 ReportRouter.get('/externalAPI/staffbased', StaffBasedReport);
 ReportRouter.get('/externalAPI/debtorsCreditors', DebtorsCreditors);
